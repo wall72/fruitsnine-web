@@ -1,6 +1,6 @@
 const {
     BOARD_SIZE, STREAM_LENGTH, MODES, DEFAULT_MODE, isMode,
-    createBoard, createStream, randomFruit, findMatch, findHint, countFilled, getStatus, isValidSavedGame,
+    createBoard, createStream, randomFruit, findMatch, findHint, countFilled, ASSIST_LIMIT, normalizeAssistCount, getStatus, isValidSavedGame,
     DEFAULT_PLAYER_NAME, sanitizePlayerName, normalizeEntries, entriesForMode, addLeaderboardEntry
 } = FruitsLogic;
 
@@ -10,7 +10,6 @@ const MATCH_DELAY_MS = 500;
 const REMOVE_DELAY_MS = 400;
 const RESULT_DELAY_MS = 1000;
 const REMOTE_TIMEOUT_MS = 10000;
-const UNDO_LIMIT = 50;
 
 // UI strings. English is the default; the language is stored in localStorage ('language').
 // Static markup uses data-i18n / data-i18n-placeholder / data-i18n-aria with these keys.
@@ -247,6 +246,9 @@ class FruitsGame {
         this.isResolvingMove = false;
         // Snapshots taken before each move (in memory only). Undo restores board and queue; turns are kept.
         this.history = [];
+        // Remaining uses per game; saved so a reload cannot refill them.
+        this.undoLeft = ASSIST_LIMIT;
+        this.hintLeft = ASSIST_LIMIT;
         this.hintCell = null;
         this.generation = 0;
         this.statusPrefix = '';
@@ -293,6 +295,8 @@ class FruitsGame {
         this.recordsBtn = document.getElementById('recordsBtn');
         this.undoBtn = document.getElementById('undoBtn');
         this.hintBtn = document.getElementById('hintBtn');
+        this.undoCount = document.getElementById('undoCount');
+        this.hintCount = document.getElementById('hintCount');
 
         this.newGameBtn.addEventListener('click', () => this.startNewGame());
         this.continueBtn.addEventListener('click', () => this.showGameScreen());
@@ -417,6 +421,8 @@ class FruitsGame {
             // Only a cleared game can be waiting for a name.
             this.submitted = saved.gameStatus !== 'cleared' || saved.submitted !== false;
             this.history = [];
+            this.undoLeft = normalizeAssistCount(saved.undoLeft);
+            this.hintLeft = normalizeAssistCount(saved.hintLeft);
             this.render();
 
             if (this.gameStatus === 'playing') {
@@ -445,6 +451,8 @@ class FruitsGame {
         this.gameStatus = 'playing';
         this.isResolvingMove = false;
         this.history = [];
+        this.undoLeft = ASSIST_LIMIT;
+        this.hintLeft = ASSIST_LIMIT;
         this.clearHint();
         this.showGameScreen();
         this.render();
@@ -486,9 +494,6 @@ class FruitsGame {
             board: this.board.map(line => [...line]),
             stream: [...this.stream]
         });
-        if (this.history.length > UNDO_LIMIT) {
-            this.history.shift();
-        }
 
         this.board[row][col] = this.stream[0];
         const matchedCells = findMatch(this.board, row, col);
@@ -540,11 +545,12 @@ class FruitsGame {
         }
     }
 
-    // Takes back the last move. The turn count is not reduced, so undoing costs the turn.
+    // Takes back the last move (limited uses). The turn count is not reduced, so undoing costs the turn.
     undo() {
-        if (this.gameStatus !== 'playing' || this.isResolvingMove || this.history.length === 0) {
+        if (this.gameStatus !== 'playing' || this.isResolvingMove || this.history.length === 0 || this.undoLeft === 0) {
             return;
         }
+        this.undoLeft -= 1;
         const { board, stream } = this.history.pop();
         this.board = board;
         this.stream = stream;
@@ -555,17 +561,28 @@ class FruitsGame {
     }
 
     showHint() {
-        if (this.gameStatus !== 'playing' || this.isResolvingMove) {
+        // A hint that is already showing is not charged again.
+        if (this.gameStatus !== 'playing' || this.isResolvingMove || this.hintCell || this.hintLeft === 0) {
             return;
         }
-        this.clearHint();
         const hint = findHint(this.board, this.stream[0]);
         if (!hint) {
             return;
         }
+        this.hintLeft -= 1;
+        this.saveGameState();
+        this.updateAssistButtons();
         this.hintCell = this.getCellElement(hint.row, hint.col);
         this.hintCell.classList.add('hint');
         this.statusElement.textContent = t('hintStatus', hint.row, hint.col, hint.clears);
+    }
+
+    updateAssistButtons() {
+        const locked = this.isResolvingMove || this.gameStatus !== 'playing';
+        this.undoBtn.disabled = locked || this.history.length === 0 || this.undoLeft === 0;
+        this.hintBtn.disabled = locked || this.hintLeft === 0;
+        this.undoCount.textContent = this.undoLeft;
+        this.hintCount.textContent = this.hintLeft;
     }
 
     clearHint() {
@@ -788,8 +805,7 @@ class FruitsGame {
             }
         });
 
-        this.undoBtn.disabled = locked || this.history.length === 0;
-        this.hintBtn.disabled = locked;
+        this.updateAssistButtons();
 
         const remaining = countFilled(this.board);
         this.movesElement.textContent = this.moves;
@@ -817,6 +833,8 @@ class FruitsGame {
             moves: this.moves,
             gameStatus: this.gameStatus,
             submitted: this.submitted,
+            undoLeft: this.undoLeft,
+            hintLeft: this.hintLeft,
             savedAt: new Date().toISOString()
         });
     }

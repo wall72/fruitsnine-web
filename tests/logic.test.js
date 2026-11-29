@@ -146,3 +146,12 @@ test('findHint without a match picks the cell closest to one, and returns null o
     const full = emptyBoard().map(line => line.map(() => 0));
     assert.equal(L.findHint(full, 0), null);
 });
+
+test('normalizeAssistCount keeps valid remaining counts and refills invalid ones', () => {
+    assert.equal(L.ASSIST_LIMIT, 3);
+    assert.equal(L.normalizeAssistCount(0), 0);
+    assert.equal(L.normalizeAssistCount(2), 2);
+    for (const bad of [undefined, null, -1, 4, 1.5, '2']) {
+        assert.equal(L.normalizeAssistCount(bad), 3);
+    }
+});

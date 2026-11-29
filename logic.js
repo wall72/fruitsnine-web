@@ -6,6 +6,8 @@
     const MODES = { normal: 9, hard: 12 };
     const DEFAULT_MODE = 'normal';
     const LEADERBOARD_LIMIT = 20;
+    // Undo and hint can each be used this many times per game.
+    const ASSIST_LIMIT = 3;
     const PLAYER_NAME_MAX = 12;
     const DEFAULT_PLAYER_NAME = '익명';
 
@@ -127,6 +129,11 @@
         return filled === BOARD_SIZE * BOARD_SIZE ? 'gameover' : 'playing';
     }
 
+    // Remaining undo/hint count from saved data; anything invalid (e.g. an older save) gets the full limit.
+    function normalizeAssistCount(value) {
+        return Number.isInteger(value) && value >= 0 && value <= ASSIST_LIMIT ? value : ASSIST_LIMIT;
+    }
+
     function isFruit(value, mode) {
         return Number.isInteger(value) && value >= 0 && value < MODES[mode];
     }
@@ -200,7 +207,7 @@
     const api = {
         BOARD_SIZE, INITIAL_GRID_SIZE, STREAM_LENGTH, MODES, DEFAULT_MODE, LEADERBOARD_LIMIT,
         isMode, createEmptyBoard, createBoard, createStream, randomFruit, getNeighbours, findMatch,
-        findHint, countFilled, getStatus, isValidSavedGame,
+        findHint, countFilled, ASSIST_LIMIT, normalizeAssistCount, getStatus, isValidSavedGame,
         PLAYER_NAME_MAX, DEFAULT_PLAYER_NAME, sanitizePlayerName, normalizeEntries, entriesForMode,
         isValidLeaderboardEntry, compareEntries, addLeaderboardEntry
     };
