@@ -70,6 +70,51 @@
         return cells;
     }
 
+    // Suggests where to place `fruit`: a cell that clears tiles (the one clearing the most), otherwise the
+    // cell that gets closest to a match (few empty neighbours, no duplicate fruits). Returns
+    // { row, col, clears, count } or null when the board has no empty cell. Does not modify the board.
+    function findHint(board, fruit) {
+        let best = null;
+        for (let row = 0; row < BOARD_SIZE; row++) {
+            for (let col = 0; col < BOARD_SIZE; col++) {
+                if (board[row][col] !== null) {
+                    continue;
+                }
+                board[row][col] = fruit;
+                const match = findMatch(board, row, col);
+                let score;
+                if (match) {
+                    score = 1000 + match.length;
+                } else {
+                    const cells = [[row, col], ...getNeighbours(row, col)];
+                    const seen = new Set();
+                    let empty = 0;
+                    let duplicates = 0;
+                    for (const [r, c] of cells) {
+                        const value = board[r][c];
+                        if (value === null) {
+                            empty += 1;
+                        } else if (seen.has(value)) {
+                            duplicates += 1;
+                        } else {
+                            seen.add(value);
+                        }
+                    }
+                    score = -empty - 3 * duplicates;
+                }
+                board[row][col] = null;
+                if (!best || score > best.score) {
+                    best = { row, col, clears: Boolean(match), count: match ? match.length : 0, score };
+                }
+            }
+        }
+        if (!best) {
+            return null;
+        }
+        const { row, col, clears, count } = best;
+        return { row, col, clears, count };
+    }
+
     function countFilled(board) {
         return board.reduce((total, line) => total + line.filter(v => v !== null).length, 0);
     }
@@ -155,7 +200,7 @@
     const api = {
         BOARD_SIZE, INITIAL_GRID_SIZE, STREAM_LENGTH, MODES, DEFAULT_MODE, LEADERBOARD_LIMIT,
         isMode, createEmptyBoard, createBoard, createStream, randomFruit, getNeighbours, findMatch,
-        countFilled, getStatus, isValidSavedGame,
+        findHint, countFilled, getStatus, isValidSavedGame,
         PLAYER_NAME_MAX, DEFAULT_PLAYER_NAME, sanitizePlayerName, normalizeEntries, entriesForMode,
         isValidLeaderboardEntry, compareEntries, addLeaderboardEntry
     };

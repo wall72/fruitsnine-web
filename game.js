@@ -1,6 +1,6 @@
 const {
     BOARD_SIZE, STREAM_LENGTH, MODES, DEFAULT_MODE, isMode,
-    createBoard, createStream, randomFruit, findMatch, countFilled, getStatus, isValidSavedGame,
+    createBoard, createStream, randomFruit, findMatch, findHint, countFilled, getStatus, isValidSavedGame,
     DEFAULT_PLAYER_NAME, sanitizePlayerName, normalizeEntries, entriesForMode, addLeaderboardEntry
 } = FruitsLogic;
 
@@ -10,6 +10,7 @@ const MATCH_DELAY_MS = 500;
 const REMOVE_DELAY_MS = 400;
 const RESULT_DELAY_MS = 1000;
 const REMOTE_TIMEOUT_MS = 10000;
+const UNDO_LIMIT = 50;
 
 // UI strings. English is the default; the language is stored in localStorage ('language').
 // Static markup uses data-i18n / data-i18n-placeholder / data-i18n-aria with these keys.
@@ -24,6 +25,11 @@ const I18N = {
         nextFruit: 'Next',
         newGame: 'New Game',
         records: 'Records',
+        undo: 'Undo',
+        hint: 'Hint',
+        hintStatus: (row, col, clears) =>
+            `Hint: row ${row + 1}, column ${col + 1}${clears ? ', clears tiles' : ''}.`,
+        undoStatus: 'Last move undone. The turn still counts.',
         leaderboard: 'Leaderboard',
         tilesLeft: 'Tiles Left',
         nameLabel: 'Enter your name to save your record',
@@ -71,6 +77,11 @@ const I18N = {
         nextFruit: '다음',
         newGame: '새 게임',
         records: '기록 보기',
+        undo: '되돌리기',
+        hint: '힌트',
+        hintStatus: (row, col, clears) =>
+            `힌트: ${row + 1}행 ${col + 1}열${clears ? ', 타일이 사라집니다' : ''}.`,
+        undoStatus: '마지막 수를 되돌렸습니다. 턴은 그대로 소모됩니다.',
         leaderboard: '리더보드',
         tilesLeft: '남은 타일',
         nameLabel: '이름을 입력해 기록을 저장하세요',
@@ -234,6 +245,9 @@ class FruitsGame {
         this.moves = 0;
         this.gameStatus = 'playing';
         this.isResolvingMove = false;
+        // Snapshots taken before each move (in memory only). Undo restores board and queue; turns are kept.
+        this.history = [];
+        this.hintCell = null;
         this.generation = 0;
         this.statusPrefix = '';
         // A cleared game waits for a player name (submitted === false); other games count as submitted.
@@ -277,11 +291,15 @@ class FruitsGame {
         this.continueBtn = document.getElementById('continueBtn');
         this.restartBtn = document.getElementById('restartBtn');
         this.recordsBtn = document.getElementById('recordsBtn');
+        this.undoBtn = document.getElementById('undoBtn');
+        this.hintBtn = document.getElementById('hintBtn');
 
         this.newGameBtn.addEventListener('click', () => this.startNewGame());
         this.continueBtn.addEventListener('click', () => this.showGameScreen());
         this.restartBtn.addEventListener('click', () => this.confirmNewGame());
         this.recordsBtn.addEventListener('click', () => this.showResult());
+        this.undoBtn.addEventListener('click', () => this.undo());
+        this.hintBtn.addEventListener('click', () => this.showHint());
         this.modeButtons.forEach(button => {
             button.addEventListener('click', () => this.changeMode(button.dataset.mode));
         });
@@ -398,6 +416,7 @@ class FruitsGame {
             this.gameStatus = saved.gameStatus;
             // Only a cleared game can be waiting for a name.
             this.submitted = saved.gameStatus !== 'cleared' || saved.submitted !== false;
+            this.history = [];
             this.render();
 
             if (this.gameStatus === 'playing') {
@@ -425,6 +444,8 @@ class FruitsGame {
         this.moves = 0;
         this.gameStatus = 'playing';
         this.isResolvingMove = false;
+        this.history = [];
+        this.clearHint();
         this.showGameScreen();
         this.render();
         this.saveGameState();
@@ -460,6 +481,14 @@ class FruitsGame {
 
         this.isResolvingMove = true;
         const generation = this.generation;
+        this.clearHint();
+        this.history.push({
+            board: this.board.map(line => [...line]),
+            stream: [...this.stream]
+        });
+        if (this.history.length > UNDO_LIMIT) {
+            this.history.shift();
+        }
 
         this.board[row][col] = this.stream[0];
         const matchedCells = findMatch(this.board, row, col);
@@ -508,6 +537,41 @@ class FruitsGame {
             if (generation === this.generation) {
                 this.showResult();
             }
+        }
+    }
+
+    // Takes back the last move. The turn count is not reduced, so undoing costs the turn.
+    undo() {
+        if (this.gameStatus !== 'playing' || this.isResolvingMove || this.history.length === 0) {
+            return;
+        }
+        const { board, stream } = this.history.pop();
+        this.board = board;
+        this.stream = stream;
+        this.clearHint();
+        this.saveGameState();
+        this.render();
+        this.statusElement.textContent = t('undoStatus');
+    }
+
+    showHint() {
+        if (this.gameStatus !== 'playing' || this.isResolvingMove) {
+            return;
+        }
+        this.clearHint();
+        const hint = findHint(this.board, this.stream[0]);
+        if (!hint) {
+            return;
+        }
+        this.hintCell = this.getCellElement(hint.row, hint.col);
+        this.hintCell.classList.add('hint');
+        this.statusElement.textContent = t('hintStatus', hint.row, hint.col, hint.clears);
+    }
+
+    clearHint() {
+        if (this.hintCell) {
+            this.hintCell.classList.remove('hint');
+            this.hintCell = null;
         }
     }
 
@@ -723,6 +787,9 @@ class FruitsGame {
                 this.shownStream[i] = value;
             }
         });
+
+        this.undoBtn.disabled = locked || this.history.length === 0;
+        this.hintBtn.disabled = locked;
 
         const remaining = countFilled(this.board);
         this.movesElement.textContent = this.moves;

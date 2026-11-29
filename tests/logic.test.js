@@ -118,3 +118,31 @@ test('addLeaderboardEntry keeps the best 20 per mode', () => {
     assert.equal(L.entriesForMode(entries, 'normal')[0].moves, 76);
     assert.equal(L.entriesForMode(entries, 'hard').length, 1);
 });
+
+test('findHint prefers a cell that clears tiles, and does not modify the board', () => {
+    const board = emptyBoard();
+    let n = 1;
+    for (let r = 3; r <= 5; r++) {
+        for (let c = 3; c <= 5; c++) {
+            if (r !== 4 || c !== 4) board[r][c] = n++;
+        }
+    }
+    const before = JSON.stringify(board);
+    assert.deepEqual(L.findHint(board, 0), { row: 4, col: 4, clears: true, count: 9 });
+    assert.equal(JSON.stringify(board), before);
+});
+
+test('findHint without a match picks the cell closest to one, and returns null on a full board', () => {
+    const board = emptyBoard();
+    board[0][1] = 1;
+    board[1][0] = 2;
+    // The corner (0,0) only has 3 cells to fill, with 2 already there and no duplicates.
+    assert.deepEqual(L.findHint(board, 0), { row: 0, col: 0, clears: false, count: 0 });
+    // A duplicate fruit makes that cell worse than a clean one.
+    const dup = emptyBoard();
+    dup[0][1] = 0;
+    dup[1][0] = 2;
+    assert.notDeepEqual(L.findHint(dup, 0), { row: 0, col: 0, clears: false, count: 0 });
+    const full = emptyBoard().map(line => line.map(() => 0));
+    assert.equal(L.findHint(full, 0), null);
+});
