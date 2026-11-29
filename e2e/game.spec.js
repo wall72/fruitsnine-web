@@ -155,3 +155,54 @@ test('how to play opens as a dialog and closes', async ({ page }) => {
     await page.locator('#howToPlayClose').click();
     await expect(page.locator('#howToPlayDialog')).toBeHidden();
 });
+
+test('hint highlights the matching cell and clears when a move is made', async ({ page }) => {
+    await seed(page, 'currentGame', savedGame({ board: ringBoard(), stream: [0, 1, 2, 3] }));
+    await page.goto('/');
+    await page.locator('#hintBtn').click();
+    const hint = page.locator('.cell.hint');
+    await expect(hint).toHaveCount(1);
+    await expect(hint).toHaveAttribute('data-row', '4');
+    await expect(hint).toHaveAttribute('data-col', '4');
+    await hint.click();
+    await expect(page.locator('.cell.hint')).toHaveCount(0);
+});
+
+test('undo restores the board and queue but keeps the turn count', async ({ page }) => {
+    await seed(page, 'currentGame', savedGame({ board: ringBoard(), stream: [0, 1, 2, 3] }));
+    await page.goto('/');
+    await expect(page.locator('#undoBtn')).toBeDisabled();
+    await page.locator('.cell[data-row="0"][data-col="0"]').click();
+    await expect(page.locator('#moves')).toHaveText('1');
+    await expect(page.locator('#undoBtn')).toBeEnabled();
+    await page.locator('#undoBtn').click();
+    await expect(page.locator('.cell.filled')).toHaveCount(8);
+    await expect(page.locator('#moves')).toHaveText('1');
+    await expect(page.locator('#undoBtn')).toBeDisabled();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('currentGame')));
+    expect(saved.stream.slice(0, 4)).toEqual([0, 1, 2, 3]);
+    expect(saved.board[0][0]).toBeNull();
+});
+
+test('hint and undo are limited to 3 uses each and the counts survive a reload', async ({ page }) => {
+    await seed(page, 'currentGame', savedGame({ board: ringBoard(), stream: [0, 1, 2, 3] }));
+    await page.goto('/');
+    await expect(page.locator('#hintCount')).toHaveText('3');
+    await page.locator('#hintBtn').click();
+    await page.locator('#hintBtn').click(); // already showing: not charged again
+    await expect(page.locator('#hintCount')).toHaveText('2');
+    await page.reload();
+    await expect(page.locator('#hintCount')).toHaveText('2');
+    for (let i = 0; i < 2; i++) {
+        await page.locator('#hintBtn').click();
+        await page.locator('.cell[data-row="0"][data-col="0"]').click();
+        await page.locator('#undoBtn').click();
+    }
+    await expect(page.locator('#hintCount')).toHaveText('0');
+    await expect(page.locator('#hintBtn')).toBeDisabled();
+    await expect(page.locator('#undoCount')).toHaveText('1');
+    await page.locator('.cell[data-row="0"][data-col="0"]').click();
+    await page.locator('#undoBtn').click();
+    await expect(page.locator('#undoCount')).toHaveText('0');
+    await expect(page.locator('#undoBtn')).toBeDisabled();
+});

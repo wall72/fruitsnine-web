@@ -262,6 +262,17 @@ body {
     color: white;
 }
 
+.cell.hint {
+    border-color: #FF6B9D;
+    background: #fff0f6;
+    animation: hintPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes hintPulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255, 107, 157, 0.7); }
+    50% { box-shadow: 0 0 0 5px rgba(255, 107, 157, 0); }
+}
+
 .cell.new-tile {
     animation: placeAnimation 0.3s ease;
 }
@@ -311,6 +322,7 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
     .cell.new-tile,
+    .cell.hint,
     .cell.matched,
     .cell.matched::after {
         animation: none;

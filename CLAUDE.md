@@ -35,11 +35,11 @@ FruitsNINE web: 2011년 iOS 게임 FruitsNINE(github.com/wall72/FruitsNINE, 원�
 - 대기열 4개. 첫 과일을 빈 칸 아무 곳에나 놓고, 대기열이 당겨지며 랜덤 과일 1개가 추가됨
 - 매치: 놓은 칸과 보드 안의 이웃 칸(안쪽 8, 가장자리 5, 모서리 3). 전부 채워져 있고 과일이 겹치지 않으면 전부 제거. 가장자리/모서리는 더 적은 종류로 매치되며 이는 레거시 동작이라 의도된 것
 - 점수 = 턴 수, 적을수록 좋음. 보드가 비면 승리, 81칸이 가득 차면 패배. 클리어한 게임만 기록하고 게임 오버는 기록하지 않음
-- 되돌리기, 힌트, 오디오 없음 (레거시에 없음). 광고와 iOS 설정 번들은 포팅하지 않음
+- 되돌리기/힌트는 레거시에 없는 웹 추가 기능. 되돌리기는 직전 보드·대기열 스냅샷으로 복구하되 `moves` 는 줄이지 않음 (스냅샷은 메모리에만 보관해 새로고침하면 초기화). 되돌리기·힌트는 각각 게임당 `ASSIST_LIMIT`(3)회로 제한하며 남은 횟수는 `currentGame` 의 `undoLeft`, `hintLeft` 로 저장 (없거나 유효하지 않으면 3). 힌트는 `logic.js` 의 `findHint` (매치되는 칸 우선, 없으면 매치에 가까운 칸)이며 턴은 소모하지 않음 (이미 표시 중인 힌트를 다시 눌러도 횟수 차감 없음). 오디오 없음. 광고와 iOS 설정 번들은 포팅하지 않음
 
 ## 저장 데이터 (`localStorage`)
 
-- `currentGame`: `mode, board, stream, moves, gameStatus, submitted, savedAt`. 유효하지 않으면 폐기하고 새 게임 시작. `submitted === false` 는 이름 입력을 기다리는 클리어 게임
+- `currentGame`: `mode, board, stream, moves, gameStatus, submitted, undoLeft, hintLeft, savedAt`. 유효하지 않으면 폐기하고 새 게임 시작. `submitted === false` 는 이름 입력을 기다리는 클리어 게임
 - `leaderboard`: `{name, mode, moves, remaining, status, date, timestamp}`, 모드별 상위 20개, 턴 적은 순 -> 최신 순. 서버 사용 여부와 관계없이 항상 기록 (오프라인 폴백)
 - `language` (`'en'`|`'ko'`, 기본 `'en'`), `playerName` (마지막에 쓴 이름)
 - `config.js` 에 URL 이 있으면 서버 기록을 로컬 대신 표시 (10초 타임아웃 후 로컬 기록과 안내 문구). POST 는 CORS preflight 를 피하려고 `text/plain` 사용

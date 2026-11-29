@@ -1,6 +1,6 @@
 // Cache-first app shell. The whole shell is cached atomically per CACHE version, so files from
 // different releases are never mixed. Bump CACHE whenever any file in SHELL changes.
-const CACHE = 'fruitsnine-v1';
+const CACHE = 'fruitsnine-v2';
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'logic.js', 'game.js', 'manifest.webmanifest', 'icon.svg', ...Array.from({ length: 12 }, (_, i) => `assets/f${String(i).padStart(2, '0')}.png`), 'assets/fb.png'];
 
 self.addEventListener('install', event => {
