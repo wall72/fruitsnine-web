@@ -10,6 +10,10 @@ FruitsNINE web: 2011년 iOS 게임 FruitsNINE(github.com/wall72/FruitsNINE, 원�
 - 문서(README, CLAUDE.md 등)와 commit 메시지도 모두 한글로 작성한다. (UI 문구의 영어/한국어 이중 언어 정책은 별개로 유지)
 - 코드 주석은 영어로 유지한다.
 
+## 작업 방식
+
+- 브랜치와 PR 을 만들지 않고 `main` 에 직접 커밋·푸시한다. (`main` 푸시 시 테스트 후 자동 배포되므로 푸시 전에 `npm test` 와 `npm run test:e2e` 를 통과시킬 것)
+
 ## 명령어
 
 - 실행: `python3 -m http.server 8000` 후 `http://localhost:8000` 접속
