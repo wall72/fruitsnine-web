@@ -179,7 +179,7 @@ test('undo restores the board and queue but keeps the turn count', async ({ page
     await expect(page.locator('.cell.filled')).toHaveCount(8);
     await expect(page.locator('#moves')).toHaveText('1');
     await expect(page.locator('#undoBtn')).toBeDisabled();
-    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('currentGame')));
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('fruitsnine.currentGame')));
     expect(saved.stream.slice(0, 4)).toEqual([0, 1, 2, 3]);
     expect(saved.board[0][0]).toBeNull();
 });
